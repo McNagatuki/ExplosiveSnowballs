@@ -1,0 +1,30 @@
+# Gradle
+.gradle/
+build/
+
+# Minecraft
+run/
+runs/
+
+# IntelliJ IDEA
+.idea/
+*.iml
+*.ipr
+*.iws
+out/
+
+# Eclipse
+.settings/
+.classpath
+.project
+bin/
+
+# VSCode
+.vscode/
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Project specific
+mb_function/mb_function.zip
