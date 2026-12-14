@@ -3,7 +3,7 @@ loaderVersion="[47,)"
 license="MIT"
 [[mods]]
 modId="explosive_snowballs"
-version="1.3.0"
+version="1.0.0"
 displayName="Explosive Snowballs"
 displayTest="IGNORE_ALL_VERSION"
 description='''Server-side explosive vanilla snowballs.'''

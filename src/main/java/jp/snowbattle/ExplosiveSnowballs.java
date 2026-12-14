@@ -27,6 +27,7 @@ import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.Entity;
+import net.minecraft.tags.DamageTypeTags;
 import net.minecraft.world.entity.projectile.Snowball;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
@@ -45,6 +46,7 @@ import net.minecraftforge.event.RegisterCommandsEvent;
 import net.minecraftforge.event.TickEvent;
 import net.minecraftforge.event.entity.player.PlayerEvent;
 import net.minecraftforge.event.entity.ProjectileImpactEvent;
+import net.minecraftforge.event.entity.living.LivingAttackEvent;
 import net.minecraftforge.event.entity.EntityJoinLevelEvent;
 import net.minecraftforge.event.entity.player.PlayerInteractEvent;
 import net.minecraftforge.event.server.ServerStoppedEvent;
@@ -71,6 +73,7 @@ public final class ExplosiveSnowballs {
     private final Set<UUID> visibleGauges = new HashSet<>();
     private int gaugeTicks;
     private static final ForgeConfigSpec.BooleanValue FRIENDLY_FIRE, SELF_DAMAGE, BLOCK_DAMAGE;
+    private static final ForgeConfigSpec.BooleanValue FRIENDLY_KNOCKBACK, SELF_KNOCKBACK;
     private static final DeferredRegister<Codec<? extends IGlobalLootModifier>> LOOT =
         DeferredRegister.create(ForgeRegistries.Keys.GLOBAL_LOOT_MODIFIER_SERIALIZERS, ID);
     static {
@@ -79,8 +82,10 @@ public final class ExplosiveSnowballs {
         POWER = b.comment("Vanilla explosion radius parameter: TNT=4, creeper=3").defineInRange("explosionPower", 3.0, 0.1, 16.0);
         COOLDOWN = b.comment("Minimum seconds between explosive snowball throws per player (0 = disabled)")
             .defineInRange("cooldown", 1.0, 0.0, MAX_COOLDOWN_SECONDS);
-        FRIENDLY_FIRE = b.comment("Allow damage and knockback to players on the thrower's scoreboard team").define("friendlyFire", false);
-        SELF_DAMAGE = b.define("selfDamage", true);
+        FRIENDLY_FIRE = b.comment("Allow direct explosion damage to players on the thrower's scoreboard team (vanilla PvP/team rules still apply)").define("friendlyFire", false);
+        FRIENDLY_KNOCKBACK = b.comment("Allow teammate explosion knockback when friendlyFire is false; ignored when friendlyFire is true").define("friendlyKnockback", false);
+        SELF_DAMAGE = b.comment("Allow direct self explosion damage").define("selfDamage", true);
+        SELF_KNOCKBACK = b.comment("Allow self explosion knockback when selfDamage is false; ignored when selfDamage is true").define("selfKnockback", true);
         BLOCK_DAMAGE = b.define("blockDamage", false);
         SPEC = b.build();
         LOOT.register("snow_drops", () -> SnowDrops.CODEC);
@@ -159,8 +164,11 @@ public final class ExplosiveSnowballs {
     }
     private void showGauge(ServerPlayer player, long remaining, double seconds) {
         int filled = ThrowCooldown.gaugeSegments(remaining, seconds);
-        var message = Component.literal("■".repeat(filled)).withStyle(ChatFormatting.RED)
-            .append(Component.literal("■".repeat(GAUGE_SEGMENTS - filled)).withStyle(ChatFormatting.DARK_GRAY));
+        var message = Component.literal("爆発する雪玉  ").withStyle(ChatFormatting.WHITE)
+            .append(Component.literal("■".repeat(filled)).withStyle(ChatFormatting.RED))
+            .append(Component.literal("■".repeat(GAUGE_SEGMENTS - filled)).withStyle(ChatFormatting.DARK_GRAY))
+            .append(Component.literal(String.format(Locale.ROOT, "  %.1f 秒", ThrowCooldown.displaySeconds(remaining)))
+                .withStyle(ChatFormatting.WHITE));
         player.displayClientMessage(message, true);
         visibleGauges.add(player.getUUID());
     }
@@ -226,13 +234,41 @@ public final class ExplosiveSnowballs {
             BLOCK_DAMAGE.get() ? Level.ExplosionInteraction.TNT : Level.ExplosionInteraction.NONE);
         ball.discard();
     }
+    // Three supported modes: normal explosion, knockback only, or no direct effect.
+    private enum BlastEffect {
+        NORMAL, KNOCKBACK_ONLY, NONE
+    }
+    private static BlastEffect blastEffect(boolean damage, boolean knockback) {
+        if (damage) return BlastEffect.NORMAL;
+        return knockback ? BlastEffect.KNOCKBACK_ONLY : BlastEffect.NONE;
+    }
+    private static BlastEffect effectFor(Entity owner, Entity target) {
+        if (owner == null) return BlastEffect.NORMAL;
+        // Self takes precedence over teammate settings, even on a scoreboard team.
+        if (owner == target) return blastEffect(SELF_DAMAGE.get(), SELF_KNOCKBACK.get());
+        if (target instanceof ServerPlayer && owner.getTeam() != null && owner.isAlliedTo(target)) {
+            return blastEffect(FRIENDLY_FIRE.get(), FRIENDLY_KNOCKBACK.get());
+        }
+        return BlastEffect.NORMAL;
+    }
     @SubscribeEvent
     public void detonate(ExplosionEvent.Detonate event) {
         if (!(event.getExplosion().getDirectSourceEntity() instanceof Snowball ball) || !marked(ball.getItem())) return;
         Entity owner = ball.getOwner();
         if (owner == null) return;
-        event.getAffectedEntities().removeIf(e -> e == owner ? !SELF_DAMAGE.get() :
-            !FRIENDLY_FIRE.get() && e instanceof ServerPlayer && owner.getTeam() != null && owner.isAlliedTo(e));
+        // Remove only fully protected targets. Vanilla never applies or sends their blast velocity.
+        event.getAffectedEntities().removeIf(target -> effectFor(owner, target) == BlastEffect.NONE);
+    }
+    @SubscribeEvent
+    public void preventProtectedExplosionDamage(LivingAttackEvent event) {
+        if (event.getEntity().level().isClientSide) return;
+        var source = event.getSource();
+        if (!source.is(DamageTypeTags.IS_EXPLOSION)) return;
+        if (!(source.getDirectEntity() instanceof Snowball ball) || !marked(ball.getItem())) return;
+        Entity owner = ball.getOwner();
+        if (owner == null || source.getEntity() != owner) return;
+        // Cancel direct damage only; leave vanilla explosion velocity and packet handling intact.
+        if (effectFor(owner, event.getEntity()) != BlastEffect.NORMAL) event.setCanceled(true);
     }
     @SubscribeEvent
     public void commands(RegisterCommandsEvent event) {
@@ -244,7 +280,9 @@ public final class ExplosiveSnowballs {
                 .then(doubleSetting("explosionPower", POWER, 0.1, 16.0))
                 .then(doubleSetting("cooldown", COOLDOWN, 0.0, MAX_COOLDOWN_SECONDS))
                 .then(booleanSetting("friendlyFire", FRIENDLY_FIRE))
+                .then(booleanSetting("friendlyKnockback", FRIENDLY_KNOCKBACK))
                 .then(booleanSetting("selfDamage", SELF_DAMAGE))
+                .then(booleanSetting("selfKnockback", SELF_KNOCKBACK))
                 .then(booleanSetting("blockDamage", BLOCK_DAMAGE)))
             .then(Commands.literal("give").then(Commands.argument("targets", EntityArgument.players())
                 .then(Commands.argument("count", IntegerArgumentType.integer(1, 2304)).executes(ctx -> {
@@ -270,7 +308,9 @@ public final class ExplosiveSnowballs {
             + "explosionPower = " + POWER.get() + "\n"
             + "cooldown = " + COOLDOWN.get() + " (秒)\n"
             + "friendlyFire = " + FRIENDLY_FIRE.get() + "\n"
+            + "friendlyKnockback = " + FRIENDLY_KNOCKBACK.get() + "\n"
             + "selfDamage = " + SELF_DAMAGE.get() + "\n"
+            + "selfKnockback = " + SELF_KNOCKBACK.get() + "\n"
             + "blockDamage = " + BLOCK_DAMAGE.get()), false);
         return 1;
     }
