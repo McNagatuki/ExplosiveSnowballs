@@ -7,3 +7,5 @@ scoreboard objectives remove ngtk_counter_counting
 scoreboard objectives remove ngtk_counter_end
 
 scoreboard objectives remove ngtk_counter_const
+
+bossbar remove ngtk:counter

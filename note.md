@@ -157,8 +157,8 @@
 - Phase 2, 3 常時実行
   - リス保護
     - `tag @a[tag=ngtk_spawn_inside] remove ngtk_spawn_inside`
-    - `execute if score ngtk_game phase matches 2..3 at @e[limit=1,name=red_spawn,type=armor_stand] run tag @a[team=blue,distance=..30] add ngtk_spawn_inside`
-    - `execute if score ngtk_game phase matches 2..3 at @e[limit=1,name=blue_spawn,type=armor_stand] run tag @a[team=red,distance=..30] add ngtk_spawn_inside`
+    - `execute if score ngtk_game phase matches 2..3 at @e[limit=1,name=red_spawn,type=armor_stand] run tag @a[team=blue,distance=..50] add ngtk_spawn_inside`
+    - `execute if score ngtk_game phase matches 2..3 at @e[limit=1,name=blue_spawn,type=armor_stand] run tag @a[team=red,distance=..50] add ngtk_spawn_inside`
     - `function ngtk:respawn_protection/apply`
   - 死んだら
     - シャベルを渡す
@@ -176,5 +176,6 @@
 - 常時起動
   - （手動）残り時間の表示
     - `function ngtk:counter/show/actionbar`
+    - ボスバーで表示する場合：`function ngtk:counter/show/bossbar`（消すときは `function ngtk:counter/hide/bossbar`）
   - （手動）湧き位置の保護
     - `function ngtk:respawnpoint/keep`
