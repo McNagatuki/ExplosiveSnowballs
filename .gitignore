@@ -27,4 +27,4 @@ bin/
 Thumbs.db
 
 # Project specific
-mb_function/mb_function.zip
+*_function/*_function.zip
