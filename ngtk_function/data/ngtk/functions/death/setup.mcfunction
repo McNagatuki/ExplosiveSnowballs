@@ -1,0 +1,2 @@
+scoreboard objectives add ngtk_deaths deathCount
+scoreboard objectives add ngtk_death_count dummy

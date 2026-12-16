@@ -1,0 +1,9 @@
+scoreboard objectives add ngtk_ticket dummy
+scoreboard objectives add ngtk_ticket_config_death dummy
+scoreboard objectives add ngtk_ticket_config_beacon dummy
+
+# x倍のスコア変化をする
+scoreboard objectives add ngtk_ticket_config_death_times dummy
+scoreboard objectives add ngtk_ticket_config_beacon_times dummy
+scoreboard players set ngtk_ticket_config ngtk_ticket_config_death_times 1
+scoreboard players set ngtk_ticket_config ngtk_ticket_config_beacon_times 1

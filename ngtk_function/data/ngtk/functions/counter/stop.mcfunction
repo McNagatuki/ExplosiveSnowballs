@@ -1,0 +1,1 @@
+scoreboard players set ngtk_counter ngtk_counter_counting 0

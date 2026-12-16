@@ -1,0 +1,2 @@
+scoreboard objectives add ngtk_beacon_mined minecraft.mined:minecraft.beacon
+scoreboard objectives add ngtk_beacon_mine_count dummy

@@ -1,0 +1,5 @@
+scoreboard objectives remove ngtk_ticket
+scoreboard objectives remove ngtk_ticket_config_death
+scoreboard objectives remove ngtk_ticket_config_beacon
+scoreboard objectives remove ngtk_ticket_config_death_times
+scoreboard objectives remove ngtk_ticket_config_beacon_times

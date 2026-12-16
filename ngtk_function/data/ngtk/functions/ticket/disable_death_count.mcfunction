@@ -1,0 +1,1 @@
+scoreboard players set ngtk_ticket_config ngtk_ticket_config_death 0

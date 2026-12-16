@@ -1,0 +1,1 @@
+scoreboard objectives remove ngtk_respawn_check

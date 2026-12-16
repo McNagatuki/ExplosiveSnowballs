@@ -1,0 +1,3 @@
+# beacon関連の設定削除
+scoreboard objectives remove ngtk_beacon_mined 
+scoreboard objectives remove ngtk_beacon_mine_count

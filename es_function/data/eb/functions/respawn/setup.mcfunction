@@ -1,0 +1,1 @@
+scoreboard objectives add ngtk_respawn_check minecraft.custom:minecraft.time_since_death

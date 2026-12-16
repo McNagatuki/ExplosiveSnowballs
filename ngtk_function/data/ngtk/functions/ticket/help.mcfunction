@@ -1,0 +1,5 @@
+tellraw @s "[NGTK Function] Ticket"
+tellraw @s "scoreboard players set 赤チーム ngtk_ticket x : 赤チームチケット数"
+tellraw @s "scoreboard players set 青チーム ngtk_ticket x : 青チームチケット数"
+tellraw @s "scoreboard players set ngtk_ticket_config ngtk_ticket_config_death_times x : 1デスでxチケット減らす"
+tellraw @s "scoreboard players set ngtk_ticket_config ngtk_ticket_config_beacon_times x : ビーコン1回ほるとxチケット減らす"
